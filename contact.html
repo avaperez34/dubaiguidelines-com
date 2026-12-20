@@ -72,11 +72,9 @@
   <p class="hero-lead">Reach the DubaiGuidelines.com editorial team to flag a regulatory update, request a correction with an official source link, or suggest a new topic.</p>
 </div></section>
 <section class="section"><div class="container">
-  <form id="contact-form" class="contact-form" action="https://formsubmit.co/4473c1bc1128b8ed6e45355e2a83ff1a" method="POST">
-    <input type="hidden" name="_captcha" value="false">
-    <input type="hidden" name="_template" value="table">
-    <input type="hidden" name="_subject" value="DubaiGuidelines.com enquiry">
-    <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
+  <form id="contact-form" class="contact-form" action="https://api.web3forms.com/submit" method="POST">
+    <input type="hidden" name="access_key" value="cd554eef-a021-4449-85c1-b8b4f5ebd660"><input type="hidden" name="from_name" value="DubaiGuidelines.com Editorial Team"><input type="hidden" name="subject" value="New message via dubaiguidelines.com">
+    <input type="checkbox" name="botcheck" style="display:none" tabindex="-1" autocomplete="off">
     <label>Name<input type="text" name="name" required></label>
     <label>Email<input type="email" name="email" required></label>
     <label>Topic<select name="topic"><option value="Rule correction / update">Rule correction / update</option><option value="Suggest a new topic">Suggest a new topic</option><option value="General enquiry">General enquiry</option></select></label>
@@ -114,7 +112,7 @@
     e.preventDefault();
     status.textContent = "Sending\u2026";
     var fd = new FormData(form);
-    fetch('https://formsubmit.co/ajax/4473c1bc1128b8ed6e45355e2a83ff1a', {
+    fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: { 'Accept': 'application/json' },
       body: fd
