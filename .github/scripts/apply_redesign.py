@@ -1,26 +1,15 @@
 #!/usr/bin/env python3
-"""Apply the approved Infinitle white square-tile redesign + shared honey-badger logo
-to dubaiguidelines.com at build time (GitHub Actions Pages workflow).
-Preserves all URLs, SEO/canonical/hreflang/OG/JSON-LD, GA4, Web3Forms, and content.
+"""Universal Infinitle network redesign transformer (GitHub Actions Pages build step).
+Applies the approved white square-tile design + shared honey-badger logo to any of the
+16 Infinitle network sites while preserving all URLs, SEO, GA4, Web3Forms, AR RTL,
+interactive directory scripts, and real content.
 """
-import html, os, re
+import html, os, re, glob
 
 E = html.escape
 ROOT = os.getcwd()
 CSS_PATH = os.path.join(ROOT, ".github", "scripts", "infinitle_design.css")
 CSS = open(CSS_PATH, encoding="utf-8").read()
-
-SITE = {
-    "domain": "dubaiguidelines.com",
-    "site_id": "dubaiguidelines",
-    "brand_html": "DubaiGuidelines<span>.com</span>",
-    "accent": "#0F6E8C", "accent_ink": "#0B5870", "accent_soft": "#E6F2F6",
-    "ga_id": "G-KR6GSZC3PQ",
-    "nav": {
-        "en": [("Guidelines", "index.html#topics"), ("Methodology", "about.html"), ("Disclaimer", "disclaimer.html"), ("Contact", "contact.html")],
-        "ar": [("الإرشادات", "index.html#topics"), ("المنهجية والمصادر", "about.html"), ("إخلاء المسؤولية", "disclaimer.html"), ("اتصل بنا", "contact.html")],
-    },
-}
 
 LOGO_PICTURE = (
     '<picture>'
@@ -29,6 +18,15 @@ LOGO_PICTURE = (
     'srcset="https://infinitle.com/assets/img/infinitle-badger-1x.png 1x, https://infinitle.com/assets/img/infinitle-badger-2x.png 2x" '
     'alt="" width="85" height="36" decoding="async">'
     '</picture>'
+)
+
+INF_LOGO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 48" aria-hidden="true"><defs><linearGradient id="iawF" x1="0" y1="0" x2="1" y2="0">'
+    '<stop offset="0" stop-color="#38E1FF"/><stop offset=".55" stop-color="#7FA8FF"/><stop offset="1" stop-color="#E8C26A"/></linearGradient></defs>'
+    '<path d="M56 24C56 33 46 33 45 33C38 33 30 24 30 24C30 24 22 15 15 15C14 15 4 15 4 24C4 33 14 33 15 33C22 33 30 24 30 24C30 24 38 15 45 15C46 15 56 15 56 24Z" fill="none" stroke="url(#iawF)" stroke-width="3.6" stroke-linejoin="round"/>'
+    '<rect x="27.4" y="21.4" width="5.2" height="5.2" rx="0.94" transform="rotate(45 30 24)" fill="#7FA8FF"/>'
+    '<rect x="53.79" y="21.79" width="4.42" height="4.42" rx="0.8" transform="rotate(45 56 24)" fill="#38E1FF"/>'
+    '<rect x="1.79" y="21.79" width="4.42" height="4.42" rx="0.8" transform="rotate(45 4 24)" fill="#E8C26A"/></svg>'
 )
 
 NETWORK = [
@@ -51,148 +49,285 @@ NETWORK = [
     ("arabcamelracing.com", "Camel racing", "سباقات الهجن"),
 ]
 
-THEMES = [
-    ("conduct-culture", "Public Conduct & Culture", "السلوك العام والثقافة", "c1"),
-    ("transport-airspace", "Roads, Transit & Drones", "الطرق والمواصلات والطائرات المسيّرة", "c2"),
-    ("living-work-visas", "Visas, Renting & Working", "التأشيرات والإيجار والعمل", "c3"),
-    ("health-outdoors-digital", "Health, Outdoors & Digital", "الصحة والأماكن المفتوحة والفضاء الرقمي", "c4"),
+SITES = {
+    "internationalschools.ae": dict(id="internationalschools", brand="InternationalSchools<span>.ae</span>", accent="#1F4E8C", ink="#163A6B", soft="#E8EFF8", en="Independent directory of international schools across the UAE, with official inspection ratings, curricula and fee ranges.", ar="دليل مستقل للمدارس الدولية في الإمارات مع التقييمات الرسمية والمناهج ونطاقات الرسوم."),
+    "gulfproperty.ae": dict(id="gulfproperty", brand="GulfProperty<span>.ae</span>", accent="#2E6E73", ink="#215357", soft="#E6F1F1", en="Independent directory of new property developments and master communities across the GCC.", ar="دليل مستقل للمشاريع العقارية الجديدة والمجمعات السكنية في دول الخليج."),
+    "finedining.ae": dict(id="finedining", brand="FineDining<span>.ae</span>", accent="#8A5A2B", ink="#6B441F", soft="#F6EEE4", en="Independent, sourced guide to fine dining restaurants, lounges and culinary destinations across the UAE.", ar="دليل مستقل وموثّق لأرقى المطاعم الفاخرة والصالات في دولة الإمارات."),
+    "uaefz.ae": dict(id="uaefz", brand="UAEFZ<span>.ae</span>", accent="#0F6F78", ink="#0B565D", soft="#E4F2F3", en="Independent guide comparing UAE free zones, setup costs, visas and licensing authorities.", ar="دليل مستقل لمقارنة المناطق الحرة في الإمارات وتكاليف التأسيس والتأشيرات والجهات المرخّصة."),
+    "antiaging.ae": dict(id="antiaging", brand="AntiAging<span>.ae</span>", accent="#A85A62", ink="#834249", soft="#F8EBEC", en="Independent directory of licensed aesthetic, dermatology and longevity clinics across the UAE.", ar="دليل مستقل لعيادات التجميل والأمراض الجلدية وطول العمر المرخّصة في الإمارات."),
+    "surgeons.ae": dict(id="surgeons", brand="Surgeons<span>.ae</span>", accent="#0B7285", ink="#085665", soft="#E3F2F5", en="Independent directory of licensed hospitals, surgical centres and health insurance guides in the UAE.", ar="دليل مستقل للمستشفيات والمراكز الجراحية المرخّصة ودليل التأمين الصحي في الإمارات."),
+    "oldmoney.ae": dict(id="oldmoney", brand="OldMoney<span>.ae</span>", accent="#4F5D3A", ink="#3B462B", soft="#EEF1E8", en="Independent guide to quiet luxury, refined tailoring, fabrics and timeless style in the UAE.", ar="دليل مستقل لأناقة الفخامة الهادئة والأقمشة والتنسيق الكلاسيكي في دولة الإمارات."),
+    "elites.ae": dict(id="elites", brand="Elites<span>.ae</span>", accent="#8A6A2F", ink="#6A5021", soft="#F5EFE2", en="Independent guide to private aviation, superyachts, wealth management, prime property and luxury services in the UAE.", ar="دليل مستقل للطيران الخاص واليخوت الفاخرة وإدارة الثروات والعقارات الفاخرة في الإمارات."),
+    "dubaimesh.com": dict(id="dubaimesh", brand="DubaiMesh<span>.com</span>", accent="#B8501F", ink="#8F3C16", soft="#F9ECE5", en="Independent Dubai neighbourhood guide covering districts, Metro connectivity, livability and the 20-minute city. Not official or government-affiliated.", ar="دليل مستقل لأحياء دبي يغطي المناطق والربط بالمترو وجودة الحياة ومفهوم مدينة الـ20 دقيقة. غير رسمي وغير تابع لأي جهة حكومية."),
+    "dubaiboutiques.com": dict(id="dubaiboutiques", brand="DubaiBoutiques<span>.com</span>", accent="#96344B", ink="#752639", soft="#F7E9ED", en="Independent curated guide to Dubai's independent fashion, fragrance, homeware and concept boutiques.", ar="دليل مستقل ومنتقى للبوتيكات المستقلة والمصممين في دبي."),
+    "dubaiguidelines.com": dict(id="dubaiguidelines", brand="DubaiGuidelines<span>.com</span>", accent="#0F6E8C", ink="#0B5870", soft="#E6F2F6", en="Independent, source-cited guide to everyday rules, laws and etiquette in Dubai.", ar="دليل مستقل وموثّق المصادر للقواعد اليومية والقوانين والآداب في دبي."),
+    "robos.ae": dict(id="robos", brand="Robos<span>.ae</span>", accent="#B35C0A", ink="#8A4506", soft="#FBEFDF", en="Independent UAE robotics and autonomous systems intelligence hub covering companies, research, policy and events.", ar="منصة مستقلة لمتابعة قطاع الروبوتات والأنظمة ذاتية القيادة في الإمارات."),
+    "embodied.ae": dict(id="embodied", brand="Embodied<span>.ae</span>", accent="#A61E55", ink="#801641", soft="#F8E8EF", en="Independent UAE embodied AI and humanoid robotics hub tracking companies, deployments and research.", ar="منصة مستقلة للذكاء الاصطناعي المجسّد والروبوتات البشرية في دولة الإمارات."),
+    "synth.ae": dict(id="synth", brand="Synth<span>.ae</span>", accent="#0E7490", ink="#0A5970", soft="#E4F2F6", en="Independent UAE guide to lab-grown diamonds, certification standards and vetted jewellers.", ar="دليل مستقل للألماس المزروع مخبرياً ومعايير الشهادات والمتاجر الموثّقة في الإمارات."),
+    "ai1.ae": dict(id="ai1", brand="AI1<span>.ae</span>", accent="#4338CA", ink="#332A9E", soft="#ECEBFA", en="Independent UAE Artificial Intelligence index covering companies, models, national strategy, regulation and events.", ar="مؤشر مستقل للذكاء الاصطناعي في الإمارات يغطي الشركات والنماذج والاستراتيجية والتنظيم والفعاليات."),
+    "arabcamelracing.com": dict(id="arabcamelracing", brand="ArabCamelRacing<span>.com</span>", accent="#8C6239", ink="#6B4A2A", soft="#F5EEE6", en="Independent guide to Middle East camel racing festivals, tracks, rules, countries and heritage.", ar="دليل مستقل لمهرجانات ومضامير وقواعد وتراث سباقات الهجن في الشرق الأوسط."),
+}
+
+TILE_ICONS = [
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
 ]
-THEME_CLASS = {t[0]: t[3] for t in THEMES}
-THEME_NAME = {"en": {t[0]: t[1] for t in THEMES}, "ar": {t[0]: t[2] for t in THEMES}}
-THEME_BLURB = {
-    "en": {
-        "conduct-culture": "Dress code, Ramadan, alcohol, business etiquette",
-        "transport-airspace": "Driving fines, Metro rules, drones",
-        "living-work-visas": "Visas and entry, Ejari tenancy, labour law",
-        "health-outdoors-digital": "Medicine, beaches, pets, smoking, online conduct",
-    },
-    "ar": {
-        "conduct-culture": "اللباس ورمضان والكحول وآداب العمل",
-        "transport-airspace": "مخالفات القيادة وقواعد المترو والطائرات المسيّرة",
-        "living-work-visas": "التأشيرات والدخول وإيجاري وقانون العمل",
-        "health-outdoors-digital": "الأدوية والشواطئ والحيوانات الأليفة والتدخين والنشر الرقمي",
-    },
-}
-
-T = {
- "en": dict(
-  lang="en", dir="ltr", other="ar", other_label="العربية", other_hreflang="ar",
-  skip="Skip to content", menu="Menu",
-  eyebrow="Independent guide · Infinitle network",
-  h1="Practical Dubai rules, laws & everyday etiquette",
-  lead="A bilingual, source-cited reference for residents, new arrivals and visitors.",
-  search_ph="Search guides: Metro, Ejari, Ramadan, drones…", search_btn="Search",
-  guides_n="Verified topic guides", themes_n="Core themes", checked="Last checked", checked_date="2026-12-19",
-  cat_eyebrow="Categories", cat_h="Browse by theme", cat_p="Four themes covering the 16 guides.",
-  guides_word="guides",
-  feat_eyebrow="All guides", feat_h="Every guideline, as a tile", feat_p="Each guide cites the official UAE or Dubai source it was checked against.",
-  about_eyebrow="About this site", about_h="Independent, source-cited, and not legal advice",
-  about_p="DubaiGuidelines.com is an independent publication in the Infinitle network, not affiliated with or endorsed by any government authority. Always confirm critical requirements directly with the relevant UAE authority.",
-  pillars=[("Primary sources", "Every guide links to official UAE federal and Dubai portals."),
-           ("No guessed figures", "Fines and thresholds are published only when verified."),
-           ("Dated reviews", "Every guide shows the date it was last checked.")],
-  about_link="Methodology & sources",
-  net_eyebrow="Infinitle network", net_h="Explore the Infinitle network", net_p="Independent guides across the UAE and the Gulf, all searchable with Infinitle Agent.",
-  foot_about="Independent, practical guide to everyday rules, laws and etiquette in Dubai. Not official, not affiliated with any government authority, and not legal advice.",
-  foot_links=[("Methodology & sources", "about.html"), ("Disclaimer", "disclaimer.html"), ("Privacy", "privacy.html"), ("Sitemap", "sitemap.html"), ("Contact", "contact.html")],
-  foot_net="Part of the Infinitle network", rights="© 2026 dubaiguidelines.com · Infinitle",
-  home="Home", key_rules="Key rules to know", figures="Verified figures & references", tips="Practical tips",
-  sources="Verified official sources", related="Related Infinitle guides", more_theme="More guidelines in this theme",
-  all_themes="All themes", indep_pill="Independent guide · Not legal advice",
-  checked_pill="Last checked: 2026-12-19", cat_lead="Independent, source-cited guides in this theme.", listing_all="All guidelines",
- ),
- "ar": dict(
-  lang="ar", dir="rtl", other="en", other_label="English", other_hreflang="en",
-  skip="تخطَّ إلى المحتوى", menu="القائمة",
-  eyebrow="دليل مستقل · شبكة Infinitle",
-  h1="قواعد الحياة اليومية والقوانين والآداب في دبي",
-  lead="مرجع عملي ثنائي اللغة للمقيمين والوافدين الجدد والزوار، موثّق بروابط المصادر الرسمية.",
-  search_ph="ابحث في الإرشادات: المترو، إيجاري، رمضان، الدرون…", search_btn="بحث",
-  guides_n="موضوعاً موثّقاً", themes_n="محاور رئيسية", checked="آخر مراجعة", checked_date="2026-12-19",
-  cat_eyebrow="التصنيفات", cat_h="تصفّح حسب المحور", cat_p="أربعة محاور تضم 16 دليلاً.",
-  guides_word="أدلة",
-  feat_eyebrow="كل الأدلة", feat_h="جميع الإرشادات في بطاقات", feat_p="يستند كل دليل إلى المصدر الرسمي الإماراتي أو مصدر دبي الذي تمت مراجعته.",
-  about_eyebrow="عن هذا الموقع", about_h="مستقل وموثّق المصادر وليس استشارة قانونية",
-  about_p="DubaiGuidelines.com منشور مستقل ضمن شبكة Infinitle، غير تابع لأي جهة حكومية وغير معتمد منها. يُرجى دائماً التحقق من المتطلبات المهمة مباشرة لدى الجهة الإماراتية المختصة.",
-  pillars=[("مصادر أولية", "يرتبط كل دليل بالبوابات الرسمية الاتحادية وبوابات دبي."),
-           ("لا أرقام تخمينية", "لا تُنشر الغرامات والحدود إلا بعد التحقق منها."),
-           ("مراجعات مؤرّخة", "يعرض كل دليل تاريخ آخر مراجعة له.")],
-  about_link="المنهجية والمصادر",
-  net_eyebrow="شبكة Infinitle", net_h="استكشف شبكة Infinitle", net_p="أدلة مستقلة في الإمارات والخليج، يمكن البحث فيها جميعاً عبر Infinitle Agent.",
-  foot_about="دليل مستقل وعملي للقواعد والقوانين والآداب اليومية في دبي. غير رسمي وغير تابع لأي جهة حكومية وليس استشارة قانونية.",
-  foot_links=[("المنهجية والمصادر", "about.html"), ("إخلاء المسؤولية", "disclaimer.html"), ("الخصوصية", "privacy.html"), ("خريطة الموقع", "sitemap.html"), ("اتصل بنا", "contact.html")],
-  foot_net="جزء من شبكة Infinitle", rights="© 2026 dubaiguidelines.com · Infinitle",
-  home="الرئيسية", key_rules="القواعد الأساسية", figures="أرقام ومراجع موثّقة", tips="نصائح عملية",
-  sources="المصادر الرسمية الموثّقة", related="روابط ذات صلة في شبكة Infinitle", more_theme="مواضيع أخرى في نفس المحور",
-  all_themes="كل المحاور", indep_pill="دليل مستقل · ليس استشارة قانونية",
-  checked_pill="آخر مراجعة: 2026-12-19", cat_lead="أدلة مستقلة وموثّقة المصادر في هذا المحور.", listing_all="كل الإرشادات",
- ),
-}
-
-def svg(paths):
-    return f'<svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>'
-
-ICONS = {
- "dress-code-public-conduct": svg('<path d="M9 3l3 2 3-2 5 3-2 4-2-1v12H8V9L6 10 4 6z"/>'),
- "ramadan-etiquette": svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
- "alcohol-rules": svg('<path d="M7 3h10l-1 7a4 4 0 0 1-8 0z"/><path d="M12 14v6M8 21h8"/>'),
- "photography-privacy": svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
- "driving-traffic": svg('<path d="M5 16l1.5-5A2 2 0 0 1 8.4 9.5h7.2a2 2 0 0 1 1.9 1.5L19 16v4h-2v-2H7v2H5z"/><path d="M7.5 14h.01M16.5 14h.01"/>'),
- "drones": svg('<circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/>'),
- "public-transport": svg('<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M8 21l2-4M16 21l-2-4"/><path d="M8.5 14h.01M15.5 14h.01"/>'),
- "visas-entry": svg('<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>'),
- "renting-tenancy": svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
- "working-labour": svg('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>'),
- "beaches-parks": svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
- "pets": svg('<circle cx="7" cy="8" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="8" r="2"/><path d="M12 11c-3 0-5 2.5-5 5a2.5 2.5 0 0 0 4 2 2 2 0 0 1 2 0 2.5 2.5 0 0 0 4-2c0-2.5-2-5-5-5z"/>'),
- "smoking-vaping": svg('<path d="M3 15h13v4H3zM18 15h3v4h-3"/><path d="M17 11c0-2 2-2 2-4M20 11c0-2-1-2-1-4"/>'),
- "social-media-online": svg('<path d="M4 5h16v11H9l-5 4z"/>'),
- "medicine-import": svg('<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="M9.5 9.5l5 5"/>'),
- "business-etiquette": svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
-}
-THEME_ICONS = {
- "conduct-culture": svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/>'),
- "transport-airspace": svg('<path d="M5 16l1.5-5A2 2 0 0 1 8.4 9.5h7.2a2 2 0 0 1 1.9 1.5L19 16v4h-2v-2H7v2H5z"/><path d="M7.5 14h.01M16.5 14h.01"/>'),
- "living-work-visas": svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
- "health-outdoors-digital": svg('<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>'),
-}
 PILLAR_ICONS = [
- svg('<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/>'),
- svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
- svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
 ]
-INF_LOGO = (
- '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 48" aria-hidden="true"><defs><linearGradient id="iawF" x1="0" y1="0" x2="1" y2="0">'
- '<stop offset="0" stop-color="#38E1FF"/><stop offset=".55" stop-color="#7FA8FF"/><stop offset="1" stop-color="#E8C26A"/></linearGradient></defs>'
- '<path d="M56 24C56 33 46 33 45 33C38 33 30 24 30 24C30 24 22 15 15 15C14 15 4 15 4 24C4 33 14 33 15 33C22 33 30 24 30 24C30 24 38 15 45 15C46 15 56 15 56 24Z" fill="none" stroke="url(#iawF)" stroke-width="3.6" stroke-linejoin="round"/>'
- '<rect x="27.4" y="21.4" width="5.2" height="5.2" rx="0.94" transform="rotate(45 30 24)" fill="#7FA8FF"/>'
- '<rect x="53.79" y="21.79" width="4.42" height="4.42" rx="0.8" transform="rotate(45 56 24)" fill="#38E1FF"/>'
- '<rect x="1.79" y="21.79" width="4.42" height="4.42" rx="0.8" transform="rotate(45 4 24)" fill="#E8C26A"/></svg>'
-)
+
+UI = {
+    "en": dict(
+        lang="en", dir="ltr", other="ar", other_label="العربية", other_hreflang="ar",
+        skip="Skip to content", menu="Menu",
+        eyebrow="Independent guide · Infinitle network",
+        search_ph="Filter sections & guides on this site…", search_btn="Search",
+        cat_eyebrow="Explore", cat_h="Main sections & categories", cat_p="Browse verified sections and structured directories.",
+        feat_eyebrow="Highlights", feat_h="Featured guides & pages", feat_p="Direct access to key pages and verified entries.",
+        about_eyebrow="About this site", about_h="Independent, source-cited & part of Infinitle",
+        pillars=[("Verified sources", "Built from official portals, registries and direct primary sources."),
+                 ("Independent editorial", "Not official, not government-affiliated, and no paid rankings."),
+                 ("Connected network", "Part of the 16-site Infinitle network, searchable with Infinitle Agent.")],
+        about_link="About & sources",
+        net_eyebrow="Infinitle network", net_h="Explore the Infinitle network", net_p="Independent guides across the UAE and the Gulf, all searchable with Infinitle Agent.",
+        foot_net="Part of the Infinitle network",
+        foot_links=[("About", "about.html"), ("Privacy", "privacy.html"), ("Sitemap", "sitemap.html"), ("Contact", "contact.html")],
+    ),
+    "ar": dict(
+        lang="ar", dir="rtl", other="en", other_label="English", other_hreflang="en",
+        skip="تخطَّ إلى المحتوى", menu="القائمة",
+        eyebrow="دليل مستقل · شبكة Infinitle",
+        search_ph="ابحث في أقسام وأدلة هذا الموقع…", search_btn="بحث",
+        cat_eyebrow="استكشف", cat_h="الأقسام والتصنيفات الرئيسية", cat_p="تصفّح الأقسام الموثّقة والأدلة المنظّمة.",
+        feat_eyebrow="مختارات", feat_h="أبرز الأدلة والصفحات", feat_p="وصول مباشر إلى أهم الصفحات والموضوعات الموثّقة.",
+        about_eyebrow="عن هذا الموقع", about_h="مستقل وموثّق المصادر ضمن شبكة Infinitle",
+        pillars=[("مصادر موثّقة", "مبني على البوابات الرسمية والسجلات والمصادر الأولية المباشرة."),
+                 ("استقلالية تحريرية", "غير رسمي وغير تابع لأي جهة حكومية ودون تصنيفات مدفوعة."),
+                 ("شبكة متكاملة", "جزء من شبكة Infinitle المكوّنة من 16 موقعاً، قابلة للبحث عبر Infinitle Agent.")],
+        about_link="عن الموقع والمصادر",
+        net_eyebrow="شبكة Infinitle", net_h="استكشف شبكة Infinitle", net_p="أدلة مستقلة في الإمارات والخليج، يمكن البحث فيها جميعاً عبر Infinitle Agent.",
+        foot_net="جزء من شبكة Infinitle",
+        foot_links=[("عن الموقع", "about.html"), ("الخصوصية", "privacy.html"), ("خريطة الموقع", "sitemap.html"), ("اتصل بنا", "contact.html")],
+    ),
+}
+
+def detect_domain():
+    cname = os.path.join(ROOT, "CNAME")
+    if os.path.exists(cname):
+        d = open(cname, encoding="utf-8").read().strip().lower().replace("www.", "")
+        if d in SITES:
+            return d
+    env = os.environ.get("SITE_DOMAIN", "").strip().lower()
+    if env in SITES:
+        return env
+    raise SystemExit("Could not detect site domain from CNAME or SITE_DOMAIN")
 
 def dom_html(dom):
     i = dom.rfind(".")
     return E(dom[:i]) + "<wbr>" + E(dom[i:])
 
-def read(p):
-    return open(os.path.join(ROOT, p), encoding="utf-8").read()
 
-def write(p, content):
-    full = os.path.join(ROOT, p)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    open(full, "w", encoding="utf-8").write(content)
+TILE_BASE = "https://infinitle.com/assets/tiles/"
 
-def clean(fragment):
-    fragment = re.sub(r'\s(?:style|class)="[^"]*"', "", fragment)
-    return re.sub(r'\s+', " ", fragment).strip()
+SITE_POOLS = {
+    "elites.ae": [
+        "lux-u01", "lux-u13", "lux-u12", "lux-u16", "lux-u03", "lux-u14", "lux-u04", "lux-u18",
+        "lux-u07", "lux-u09", "lux-u10", "lux-hotel-lobby", "lux-resort", "lux-u11", "lux-u08",
+        "lux-u02", "lux-u17", "lux-private-jet", "lux-yacht-dubai", "dxb-u03", "lux-u05", "lux-u06",
+        "lux-u15", "lux-u20",
+    ],
+    "oldmoney.ae": [
+        "lux-u18", "lux-u16", "lux-u17", "lux-tailoring", "lux-u15", "lux-u04", "lux-u09", "lux-u10",
+        "lux-u11", "lux-hotel-lobby", "lux-u07", "lux-u08", "lux-u03", "lux-u01", "lux-u13", "lux-u12",
+        "lux-resort", "lux-u05", "lux-u06", "lux-u20", "btq-u02", "btq-u09", "btq-u10", "btq-u12",
+    ],
+    "finedining.ae": [
+        "dine-u08", "dine-u09", "dine-u11", "dine-u15", "dine-u16", "dine-u01", "dine-u07", "dine-u06",
+        "dine-u02", "dine-u14", "dine-u12", "dine-u13", "dine-steak", "dine-arabic-feast", "dine-dessert",
+        "dine-u04", "dine-u03", "dine-coffee",
+    ],
+    "gulfproperty.ae": [
+        "prop-u01", "prop-u03", "prop-u05", "prop-u02", "prop-u04", "prop-doha", "prop-riyadh",
+        "dxb-u02", "dxb-u03", "dxb-u04", "lux-u01", "lux-u02", "lux-u04", "fz-difc", "fz-adgm", "fz-u01",
+    ],
+    "internationalschools.ae": [
+        "edu-campus", "edu-u08", "edu-u02", "edu-classroom", "edu-u01", "edu-u03", "edu-u04", "edu-u06",
+        "edu-u07", "edu-sports", "edu-u05", "edu-u09", "edu-u10", "edu-u11", "edu-u12", "edu-u13", "edu-u14",
+    ],
+    "antiaging.ae": [
+        "med-u04", "med-u07", "med-lab", "med-u06", "med-u05", "med-u08", "med-u09", "med-u10",
+        "lux-u03", "lux-u04", "lux-u05", "lux-u07", "lux-u08", "lux-u10", "lux-u11", "lux-hotel-lobby",
+        "fz-office", "fz-u02", "fz-u05", "btq-u01", "btq-u03", "btq-u10", "lux-resort", "dxb-u01",
+    ],
+    "surgeons.ae": [
+        "med-u06", "med-u09", "med-u07", "med-lab", "med-u04", "med-u05", "med-u10", "med-u08",
+        "fz-office", "fz-u01", "fz-u02", "fz-u03", "fz-u05", "lux-u03", "lux-u04", "lux-u08",
+        "lux-u10", "lux-u11", "dxb-u01", "dxb-u02", "prop-u02", "fz-adgm", "fz-difc", "lux-hotel-lobby",
+    ],
+    "robos.ae": [
+        "tech-robot-arm", "tech-u01", "tech-drone", "tech-autonomous", "tech-u03", "tech-circuit",
+        "tech-datacenter", "fz-u01", "fz-u03", "fz-u05", "dxb-u03", "dxb-u08", "edu-u06",
+    ],
+    "embodied.ae": [
+        "tech-u01", "tech-u03", "tech-robot-arm", "tech-autonomous", "tech-drone", "tech-datacenter",
+        "tech-circuit", "fz-u01", "fz-u03", "fz-u05", "dxb-u03", "dxb-u08", "edu-u06",
+    ],
+    "synth.ae": [
+        "dia-u02", "dia-ring", "dia-u01", "dia-u04", "dia-u05", "dia-u08", "dia-u03", "dia-u07", "dia-gold-souk",
+    ],
+    "ai1.ae": [
+        "tech-datacenter", "tech-circuit", "tech-u01", "tech-autonomous", "tech-robot-arm", "tech-drone",
+        "tech-u03", "fz-u01", "fz-u03", "fz-u05", "dxb-u03", "edu-u06",
+    ],
+    "arabcamelracing.com": [
+        "cam-racing", "cam-portrait", "cam-dunes", "cam-u02", "lux-resort", "dxb-al-fahidi",
+        "dxb-u05", "dxb-u06", "dxb-creek", "dxb-burj-khalifa",
+    ],
+    "uaefz.ae": [
+        "fz-difc", "fz-u01", "fz-skyscrapers", "fz-adgm", "fz-port", "fz-office", "fz-airport",
+        "fz-u02", "fz-u03", "fz-u04", "fz-u05", "prop-u02", "prop-u03", "dxb-u02", "dxb-u04",
+    ],
+    "dubaiboutiques.com": [
+        "btq-u07", "btq-u02", "btq-u03", "btq-mall-dubai", "btq-u10", "btq-u09", "btq-u12",
+        "btq-u01", "btq-u04", "btq-u05", "btq-u06", "btq-u11", "btq-u13", "btq-abaya-fabric",
+    ],
+    "dubaimesh.com": [
+        "dxb-u02", "dxb-u03", "dxb-jbr", "dxb-creek", "dxb-al-fahidi", "dxb-canal", "dxb-kite-beach",
+        "dxb-u01", "dxb-u04", "dxb-frame", "dxb-expo", "dxb-metro", "dxb-jumeirah-mosque",
+        "dxb-burj-khalifa", "dxb-u05", "dxb-u06", "dxb-u07", "dxb-u08", "dxb-u09",
+        "prop-u01", "prop-u03", "prop-u05", "fz-difc", "btq-mall-dubai",
+    ],
+    "dubaiguidelines.com": [
+        "dxb-u01", "dxb-metro", "dxb-u02", "dxb-kite-beach", "dxb-jumeirah-mosque", "dxb-al-fahidi",
+        "dxb-creek", "dxb-jbr", "dxb-frame", "dxb-canal", "dxb-expo", "dxb-burj-khalifa",
+        "dxb-u03", "dxb-u04", "dxb-u05", "dxb-u06", "dxb-u07", "dxb-u08", "dxb-u09",
+        "prop-u01", "prop-u03", "fz-difc", "fz-airport", "btq-mall-dubai",
+    ],
+}
+
+NET_SITE_PHOTO = {
+    "infinitle.com": "dxb-u03",
+    "internationalschools.ae": "edu-campus",
+    "gulfproperty.ae": "prop-u01",
+    "finedining.ae": "dine-u08",
+    "uaefz.ae": "fz-difc",
+    "antiaging.ae": "med-u04",
+    "surgeons.ae": "med-u06",
+    "oldmoney.ae": "lux-u18",
+    "elites.ae": "lux-u01",
+    "dubaimesh.com": "dxb-u02",
+    "dubaiboutiques.com": "btq-u07",
+    "dubaiguidelines.com": "dxb-u01",
+    "robos.ae": "tech-robot-arm",
+    "embodied.ae": "tech-u01",
+    "synth.ae": "dia-u02",
+    "ai1.ae": "tech-datacenter",
+    "arabcamelracing.com": "cam-racing",
+}
+
+KW_PHOTOS = [
+    (("yacht", "marina", "يخت", "مارينا"), ("lux-u01", "lux-yacht-dubai", "prop-u03")),
+    (("aviation", "jet", "flight", "airport", "طيران", "مطار"), ("lux-u13", "lux-private-jet", "fz-airport")),
+    (("supercar", "car", "auto", "vehicle", "سيار"), ("lux-u12", "lux-u14", "tech-autonomous")),
+    (("watch", "horolog", "timepiece", "ساع"), ("lux-u16", "lux-u15", "lux-u20")),
+    (("tailor", "suit", "menswear", "fabric", "outfit", "style", "بدل", "أقمش"), ("lux-u18", "lux-u17", "lux-tailoring", "btq-u09")),
+    (("penthouse", "villa", "estate", "property", "عقار", "فلل"), ("prop-u01", "lux-u04", "prop-u05")),
+    (("hotel", "concierge", "resort", "hospitality", "فندق", "منتجع"), ("lux-u07", "lux-u09", "lux-hotel-lobby", "lux-resort")),
+    (("steak", "grill", "meat", "wagyu", "ستيك"), ("dine-u11", "dine-u15", "dine-steak", "dine-u12")),
+    (("coffee", "cafe", "tea", "قهو", "شاي"), ("dine-u01", "dine-u03", "dine-coffee")),
+    (("dessert", "pastry", "sweet", "حلو"), ("dine-dessert", "dine-u04", "dine-u09")),
+    (("arabic", "mezze", "emirate", "middle east", "عرب"), ("dine-arabic-feast", "dine-u01", "dine-u06")),
+    (("seafood", "oyster", "sushi", "fish", "بحر"), ("dine-u07", "dine-u14", "dine-u16")),
+    (("metro", "transit", "road", "drive", "مترو", "مرور"), ("dxb-metro", "fz-skyscrapers")),
+    (("creek", "abra", "old dubai", "خور"), ("dxb-creek", "dxb-al-fahidi")),
+    (("beach", "jbr", "palm", "coast", "شاطئ", "نخلة"), ("dxb-jbr", "dxb-kite-beach", "prop-u01")),
+    (("mosque", "ramadan", "culture", "etiquette", "heritage", "رمضان", "تراث", "ثقاف"), ("dxb-jumeirah-mosque", "dxb-al-fahidi")),
+    (("difc", "finance", "wealth", "family office", "common-law", "مالي"), ("fz-difc", "fz-u01", "fz-adgm")),
+    (("port", "warehouse", "logistic", "jebel ali", "ميناء", "مستودع"), ("fz-port", "fz-airport")),
+    (("doha", "qatar", "قطر", "الدوح"), ("prop-doha",)),
+    (("riyadh", "saudi", "السعود", "الرياض"), ("prop-riyadh",)),
+    (("abu dhabi", "أبوظبي"), ("fz-adgm", "prop-u02")),
+    (("library", "book", "مكتب"), ("edu-u02", "edu-u01", "edu-u04")),
+    (("classroom", "curriculum", "course", "فصل", "منهج"), ("edu-classroom", "edu-u03", "edu-u06")),
+    (("sport", "track", "رياض"), ("edu-sports",)),
+    (("hospital", "emergency", "surgery", "surgeon", "مستشف", "جراح"), ("med-u06", "med-u09", "med-u05")),
+    (("clinic", "dental", "procedure", "عياد", "إجراء"), ("med-u07", "med-u04", "med-lab")),
+    (("lab", "research", "مختبر", "أبحاث"), ("med-lab", "tech-datacenter")),
+    (("humanoid", "embodied", "بشر", "مجسد"), ("tech-u01", "tech-u03")),
+    (("drone", "delivery", "طائرة مسيرة", "توصيل"), ("tech-drone",)),
+    (("robot", "روبوت"), ("tech-robot-arm", "tech-u01", "tech-u03")),
+    (("model", "index", "data", "compute", "بيانات", "مؤشر"), ("tech-datacenter", "tech-circuit")),
+    (("diamond", "jewel", "ring", "gem", "ألماس", "مجوهرات"), ("dia-u02", "dia-ring", "dia-u01", "dia-u05", "dia-gold-souk")),
+    (("perfume", "oud", "fragrance", "عطر", "عود"), ("btq-u03", "btq-u01", "btq-u04", "btq-u06")),
+    (("handbag", "leather", "bag", "حقيب", "جلد"), ("btq-u02", "btq-u05")),
+    (("mall", "shopping", "مول", "تسوق"), ("btq-mall-dubai", "btq-u13")),
+    (("abaya", "modest", "fashion", "designer", "عباي", "أزياء"), ("btq-u07", "btq-u10", "btq-abaya-fabric", "btq-u12")),
+    (("camel", "race", "festival", "track", "هجن", "سباق"), ("cam-racing", "cam-portrait", "cam-u02", "cam-dunes")),
+    (("desert", "dune", "صحراء"), ("cam-dunes", "lux-resort")),
+]
+
+def pick_photo(domain, text, used):
+    pool = SITE_POOLS.get(domain) or SITE_POOLS["dubaiguidelines.com"]
+    pool_set = set(pool)
+    low = (text or "").lower()
+    # 1. Try keyword match strictly within this site's curated pool
+    for kws, slugs in KW_PHOTOS:
+        if any(k in low for k in kws):
+            for sl in slugs:
+                if sl in pool_set and sl not in used:
+                    used.add(sl)
+                    return sl
+    # 2. Next unused slug in the site's own curated pool
+    for sl in pool:
+        if sl not in used:
+            used.add(sl)
+            return sl
+    # 3. Wrap around deterministically if page has more tiles than pool
+    idx = len(used) % len(pool)
+    return pool[idx]
+
+def build_directory_photo_js(domain, lang):
+    pool = SITE_POOLS.get(domain) or SITE_POOLS["dubaiguidelines.com"]
+    import json
+    pool_js = json.dumps(pool)
+    alt_prefix = "صورة توضيحية — " if lang == "ar" else "Editorial photo — "
+    return (
+        "<script>(function(){"
+        f"var P={pool_js},B={json.dumps(TILE_BASE)},AP={json.dumps(alt_prefix)};"
+        "function dec(){"
+        "var root=document.getElementById('directory')||document.querySelector('main');"
+        "if(!root)return;"
+        "var cards=root.querySelectorAll('.card,.pcard,.gcard,.card-item,.dir-card,.venue-card,.school-card,.project-card,.clinic-card,.zone-card');"
+        "for(var i=0;i<cards.length;i++){"
+        "var el=cards[i];"
+        "if(el.querySelector('img')||el.dataset.infPhoto)continue;"
+        "el.dataset.infPhoto='1';"
+        "var h=el.querySelector('h2,h3,h4,.name,.title');"
+        "var alt=AP+(h?h.textContent.trim().slice(0,80):document.title.slice(0,60));"
+        "var sp=document.createElement('span');sp.className='card-media';"
+        "var im=document.createElement('img');im.src=B+P[i%P.length]+'.webp';im.alt=alt;im.width=600;im.height=400;im.loading='lazy';im.decoding='async';"
+        "sp.appendChild(im);el.insertBefore(sp,el.firstChild);"
+        "}}"
+        "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',dec);}else{dec();}"
+        "setTimeout(dec,400);setTimeout(dec,1500);"
+        "var d=document.getElementById('directory');if(d&&window.MutationObserver){new MutationObserver(dec).observe(d,{childList:true,subtree:true});}"
+        "})();</script>\n"
+    )
+
+def strip_tags(s):
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s))).strip()
 
 def extract_head_seo(orig_html):
-    """Preserve verification, GA4, canonical, hreflang, OG, twitter, JSON-LD from original <head>."""
     m = re.search(r"<head[^>]*>(.*?)</head>", orig_html, re.S | re.I)
     if not m:
         return ""
     hd = m.group(1)
-    # Remove old title, charset, viewport, google fonts, old stylesheets, old favicon, old theme-color, widget css (we re-add cleanly)
     hd = re.sub(r"<meta[^>]+charset=[^>]+>", "", hd, flags=re.I)
     hd = re.sub(r'<meta[^>]+name=["\']viewport["\'][^>]*>', "", hd, flags=re.I)
     hd = re.sub(r'<meta[^>]+name=["\']theme-color["\'][^>]*>', "", hd, flags=re.I)
@@ -200,30 +335,154 @@ def extract_head_seo(orig_html):
     hd = re.sub(r'<link[^>]+fonts\.google[^>]*>', "", hd, flags=re.I)
     hd = re.sub(r'<link[^>]+fonts\.gstatic[^>]*>', "", hd, flags=re.I)
     hd = re.sub(r'<link[^>]+rel=["\']stylesheet["\'][^>]*>', "", hd, flags=re.I)
-    hd = re.sub(r'<link[^>]+rel=["\'](?:icon|apple-touch-icon)["\'][^>]*>', "", hd, flags=re.I)
+    hd = re.sub(r'<link[^>]+rel=["\'](?:icon|apple-touch-icon|shortcut icon)["\'][^>]*>', "", hd, flags=re.I)
     hd = re.sub(r"<style[^>]*>.*?</style>", "", hd, flags=re.S | re.I)
+    # Remove any stray polybeing.com entry from JSON-LD
+    hd = re.sub(r',?\s*\{\s*"@type"\s*:\s*"Organization"[^}]*polybeing\.com[^}]*\}', "", hd, flags=re.I)
+    hd = re.sub(r'\[\s*,', '[', hd)
     return hd.strip()
 
-def ga4_snippet():
-    mid = SITE["ga_id"]
-    return (
-        f'<!-- Google tag (gtag.js) -->\n'
-        f'<script async src="https://www.googletagmanager.com/gtag/js?id={mid}"></script>\n'
-        f'<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}'
-        f'gtag("js",new Date());gtag("config","{mid}");</script>'
-    )
+def extract_nav(orig_html, lang):
+    hm = re.search(r"<header[^>]*>(.*?)</header>", orig_html, re.S | re.I)
+    if not hm:
+        return []
+    links = []
+    seen = set()
+    for m in re.finditer(r'<a\s+([^>]+)>(.*?)</a>', hm.group(1), re.S | re.I):
+        attrs, inner = m.groups()
+        hm2 = re.search(r'href=["\']([^"\']+)["\']', attrs, re.I)
+        if not hm2:
+            continue
+        href = hm2.group(1).strip()
+        if "brand" in attrs.lower() or "lang" in attrs.lower() or "skip" in attrs.lower():
+            continue
+        if href in ("/", "index.html", "./", "/ar/", "ar/", "ar/index.html", "../", "../index.html", "#main"):
+            continue
+        if href.startswith("http") or href.startswith("mailto:"):
+            continue
+        label = strip_tags(inner)
+        label = re.sub(r"\s*0$", "", label).strip()  # clean Compare0 badge
+        if not label or label in ("EN", "AR", "العربية", "English") or len(label) > 32:
+            continue
+        if href not in seen:
+            seen.add(href)
+            links.append((label, href))
+        if len(links) >= 6:
+            break
+    return links
 
-def head(lang, depth, title, seo_extra, canonical_fallback="", desc_fallback=""):
-    t = T[lang]
-    r = "../" * depth
-    tokens = f":root{{--accent:{SITE['accent']};--accent-ink:{SITE['accent_ink']};--accent-soft:{SITE['accent_soft']}}}"
-    extra = seo_extra
-    if "googletagmanager" not in extra:
-        extra = ga4_snippet() + "\n" + extra
-    if 'rel="canonical"' not in extra and canonical_fallback:
-        extra += f'\n<link rel="canonical" href="{canonical_fallback}">'
-    if 'name="description"' not in extra and desc_fallback:
-        extra += f'\n<meta name="description" content="{E(desc_fallback)}">'
+def extract_home_tiles(orig_html, lang):
+    """Extract real category/section tiles and featured item tiles from the existing home page."""
+    main_m = re.search(r"<main[^>]*>(.*?)</main>", orig_html, re.S | re.I)
+    body = main_m.group(1) if main_m else orig_html
+    # Remove any embedded network section / footer
+    body = re.sub(r'<nav[^>]+class="[^"]*inf-net[^"]*"[^>]*>.*?</nav>', "", body, flags=re.S | re.I)
+
+    h1_m = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S | re.I)
+    h1 = strip_tags(h1_m.group(1)) if h1_m else ""
+    lead_m = re.search(r'<p[^>]+class="[^"]*(?:lead|subtitle|hero-sub|intro)[^"]*"[^>]*>(.*?)</p>', body, re.S | re.I)
+    if not lead_m:
+        # First <p> inside hero or after h1
+        hero_m = re.search(r"<h1[^>]*>.*?</h1>(.*?)</section>", body, re.S | re.I)
+        if hero_m:
+            lead_m = re.search(r"<p[^>]*>(.*?)</p>", hero_m.group(1), re.S | re.I)
+    lead = strip_tags(lead_m.group(1)) if lead_m else ""
+    if len(lead) > 260:
+        lead = lead[:257].rsplit(" ", 1)[0] + "…"
+
+    # Collect structured links/cards: <a class="tile|card|..." href="..."> or <article class="card">...<a href="...">
+    items = []
+    seen = set()
+
+    def add_item(href, title, blurb="", tag="", count=""):
+        href = href.strip()
+        if not href or href.startswith(("#", "http", "mailto:", "javascript:")):
+            return
+        if any(x in href.lower() for x in ("privacy", "disclaimer", "sitemap", "advertise", "notrack", "contact", "about")):
+            return
+        title = strip_tags(title)
+        if not title or len(title) < 2 or len(title) > 95:
+            return
+        if href in seen:
+            return
+        seen.add(href)
+        blurb = strip_tags(blurb)
+        if len(blurb) > 160:
+            blurb = blurb[:157].rsplit(" ", 1)[0] + "…"
+        items.append(dict(href=href, title=title, blurb=blurb, tag=strip_tags(tag)[:36], count=strip_tags(count)[:12]))
+
+    # Pattern 1: <a ... href="..."> containing <h3> or <h2>
+    for m in re.finditer(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', body, re.S | re.I):
+        href, inner = m.groups()
+        hm = re.search(r"<h[234][^>]*>(.*?)</h[234]>", inner, re.S | re.I)
+        if hm:
+            pm = re.search(r"<p[^>]*>(.*?)</p>", inner, re.S | re.I)
+            sm = re.search(r"<small[^>]*>(.*?)</small>", inner, re.S | re.I)
+            cm = re.search(r'class="[^"]*count[^"]*"[^>]*>(.*?)<', inner, re.S | re.I)
+            add_item(href, hm.group(1), (pm.group(1) if pm else (sm.group(1) if sm else "")), "", cm.group(1) if cm else "")
+
+    # Pattern 2a: <article ...>...</article> (safe against nested divs)
+    for m in re.finditer(r'<article\b[^>]*>(.*?)</article>', body, re.S | re.I):
+        inner = m.group(1)
+        am = re.search(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', inner, re.S | re.I)
+        if not am:
+            continue
+        href = am.group(1)
+        hm = re.search(r"<h[234][^>]*>(.*?)</h[234]>", inner, re.S | re.I)
+        title = hm.group(1) if hm else am.group(2)
+        pm = re.search(r"<p[^>]*>(.*?)</p>", inner, re.S | re.I)
+        tm = re.search(r'class="[^"]*(?:tag|badge|pill|eyebrow|cat)[^"]*"[^>]*>(.*?)<', inner, re.S | re.I)
+        add_item(href, title, pm.group(1) if pm else "", tm.group(1) if tm else "")
+
+    # Pattern 2b: directory filter links like index.html?emirate=...#directory or index.html?country=...
+    for m in re.finditer(r'<a\s+[^>]*href=["\'](index\.html\?[^"\']+)["\'][^>]*>(.*?)</a>', body, re.S | re.I):
+        href, inner = m.groups()
+        hm = re.search(r"<h[234][^>]*>(.*?)</h[234]>", inner, re.S | re.I)
+        sm = re.search(r"<strong[^>]*>(.*?)</strong>", inner, re.S | re.I)
+        title = hm.group(1) if hm else (sm.group(1) if sm else inner)
+        pm = re.search(r"<p[^>]*>(.*?)</p>", inner, re.S | re.I)
+        add_item(href, title, pm.group(1) if pm else "")
+
+    # Pattern 2c: <div|li class="...card|tile...">
+    for m in re.finditer(r'<(?:div|li)[^>]+class="[^"]*(?:card|tile|item|box|cat|sector|cluster|feature|guide|entry)[^"]*"[^>]*>(.*?)</(?:div|li)>', body, re.S | re.I):
+        inner = m.group(1)
+        am = re.search(r'<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', inner, re.S | re.I)
+        if not am:
+            continue
+        href = am.group(1)
+        hm = re.search(r"<h[234][^>]*>(.*?)</h[234]>", inner, re.S | re.I)
+        title = hm.group(1) if hm else am.group(2)
+        pm = re.search(r"<p[^>]*>(.*?)</p>", inner, re.S | re.I)
+        tm = re.search(r'class="[^"]*(?:tag|badge|pill|eyebrow|cat)[^"]*"[^>]*>(.*?)<', inner, re.S | re.I)
+        add_item(href, title, pm.group(1) if pm else "", tm.group(1) if tm else "")
+
+    # Fallback: any internal .html links in main if fewer than 4 items
+    if len(items) < 6:
+        for m in re.finditer(r'<a\s+[^>]*href=["\']([^"\']+\.html[^"\']*)["\'][^>]*>(.*?)</a>', orig_html, re.S | re.I):
+            if m.group(1) not in ("index.html", "ar/index.html"):
+                add_item(m.group(1), m.group(2))
+
+    # Split into categories (first 4–8) and featured/items (rest up to 16)
+    if len(items) >= 10:
+        # Prefer index/category/section links for categories
+        cats = [x for x in items if x["href"].endswith("/index.html") or "/" not in x["href"]][:8]
+        if len(cats) < 4:
+            cats = items[:4]
+        cat_hrefs = {x["href"] for x in cats}
+        feats = [x for x in items if x["href"] not in cat_hrefs][:16]
+    elif len(items) >= 4:
+        cats = items[:4]
+        feats = items[4:16]
+    else:
+        cats = items
+        feats = []
+
+    return h1, lead, cats, feats
+
+def build_head(domain, cfg, lang, depth_root, title, seo_extra):
+    t = UI[lang]
+    r = "../" * depth_root
+    tokens = f":root{{--accent:{cfg['accent']};--accent-ink:{cfg['ink']};--accent-soft:{cfg['soft']}}}"
     return (
         f'<!doctype html>\n<html lang="{t["lang"]}" dir="{t["dir"]}">\n<head>\n'
         f'<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n'
@@ -232,324 +491,317 @@ def head(lang, depth, title, seo_extra, canonical_fallback="", desc_fallback="")
         f'<link rel="icon" href="{r}favicon.svg" type="image/svg+xml">\n'
         f'<link rel="apple-touch-icon" href="https://infinitle.com/assets/img/apple-touch-icon.png">\n'
         f'<link rel="stylesheet" href="https://infinitle.com/assets/css/infinitle-agent-widget.css">\n'
-        f'{extra}\n'
-        f'<style>{tokens}{CSS}</style>\n'
+        f'{seo_extra}\n'
+        f'<style>{CSS}\n{tokens}</style>\n'
         f'</head>\n<body>\n'
     )
 
-def header(lang, depth, alt_href, current=""):
-    t = T[lang]
-    r = "../" * depth
+def build_header(domain, cfg, lang, depth_lang, nav_items, alt_href):
+    t = UI[lang]
+    r = "../" * depth_lang
     home = r + "index.html"
-    links = "".join(
-        f'<a href="{r}{h}"{" aria-current=\"page\"" if h == current else ""}>{E(l)}</a>'
-        for l, h in SITE["nav"][lang]
-    )
+    links = []
+    for label, href in nav_items:
+        h = href if href.startswith(("/", "http", "#")) else (r + href)
+        links.append(f'<a href="{h}">{E(label)}</a>')
+    nav_html = "".join(links)
     return (
         f'<a class="skip" href="#main">{t["skip"]}</a>\n'
         f'<header class="site-header">\n<div class="wrap hd">\n'
-        f'<a class="brand" href="{home}" aria-label="DubaiGuidelines.com">'
-        f'{LOGO_PICTURE}<span class="brand-name">{SITE["brand_html"]}</span></a>\n'
-        f'<nav class="nav" aria-label="Main">{links}</nav>\n'
+        f'<a class="brand" href="{home}" aria-label="{E(domain)}">'
+        f'{LOGO_PICTURE}<span class="brand-name">{cfg["brand"]}</span></a>\n'
+        f'<nav class="nav" aria-label="Main">{nav_html}</nav>\n'
         f'<a class="lang" href="{alt_href}" hreflang="{t["other_hreflang"]}" lang="{t["other"]}">{t["other_label"]}</a>\n'
         f'<details class="menu"><summary aria-label="{t["menu"]}"><span></span></summary>'
-        f'<nav class="menu-panel" aria-label="{t["menu"]}">{links}</nav></details>\n'
+        f'<nav class="menu-panel" aria-label="{t["menu"]}">{nav_html}</nav></details>\n'
         f'</div>\n</header>\n'
     )
 
-def net_list(lang):
-    items = []
-    for dom, en, ar in NETWORK:
-        if dom == SITE["domain"]:
-            items.append(f'<li><span aria-current="page" dir="ltr">{dom_html(dom)}</span></li>')
+def build_footer(domain, cfg, lang, depth_lang, extra_scripts=""):
+    t = UI[lang]
+    r = "../" * depth_lang
+    foot_links = []
+    for label, href in t["foot_links"]:
+        check_p = os.path.join(ROOT, ("ar/" if lang == "ar" else "") + href)
+        if os.path.exists(check_p):
+            foot_links.append(f'<a href="{r}{href}">{E(label)}</a>')
+    net_items = []
+    for dom, en_l, ar_l in NETWORK:
+        if dom == domain:
+            net_items.append(f'<li><span aria-current="page" dir="ltr">{dom_html(dom)}</span></li>')
         else:
             url = f"https://{dom}/" + ("ar/" if lang == "ar" and dom != "infinitle.com" else "")
-            items.append(f'<li><a href="{url}" dir="ltr">{dom_html(dom)}</a></li>')
-    return "".join(items)
-
-def footer(lang, depth, extra_js=""):
-    t = T[lang]
-    r = "../" * depth
-    links = "".join(f'<a href="{r}{h}">{E(l)}</a>' for l, h in t["foot_links"])
+            net_items.append(f'<li><a href="{url}" dir="ltr">{dom_html(dom)}</a></li>')
+    desc = cfg["ar"] if lang == "ar" else cfg["en"]
+    pc_label = "مصادر الصور" if lang == "ar" else "Photo credits"
+    foot_links.append(f'<a href="https://infinitle.com/photo-credits.html">{pc_label}</a>')
     return (
         f'<footer class="site-footer">\n<div class="wrap">\n'
         f'<div class="f-top">\n'
-        f'<div class="f-about"><div class="f-brand">{LOGO_PICTURE}<span class="brand-name">{SITE["brand_html"]}</span></div><p>{t["foot_about"]}</p></div>\n'
-        f'<nav class="f-links" aria-label="Footer">{links}</nav>\n'
+        f'<div class="f-about"><div class="f-brand">{LOGO_PICTURE}<span class="brand-name">{cfg["brand"]}</span></div><p>{E(desc)}</p></div>\n'
+        f'<nav class="f-links" aria-label="Footer">{"".join(foot_links)}</nav>\n'
         f'</div>\n'
         f'<nav class="f-net" aria-label="Infinitle network">\n'
         f'<div class="f-net-h">{INF_LOGO}<span>{t["foot_net"]}</span></div>\n'
-        f'<ul>{net_list(lang)}</ul>\n</nav>\n'
-        f'<div class="f-bottom"><span>{t["rights"]}</span><span>{t["checked"]}: {t["checked_date"]}</span></div>\n'
+        f'<ul>{"".join(net_items)}</ul>\n</nav>\n'
+        f'<div class="f-bottom"><span>© 2026 {E(domain)} · Infinitle</span><span>{t["foot_net"]}</span></div>\n'
         f'</div>\n</footer>\n'
-        f'<script defer src="https://infinitle.com/assets/js/infinitle-agent-widget.js" data-site="{SITE["site_id"]}"></script>\n'
-        f'{extra_js}</body>\n</html>\n'
+        f'<script defer src="https://infinitle.com/assets/js/infinitle-agent-widget.js" data-site="{cfg["id"]}"></script>\n'
+        f'{extra_scripts}</body>\n</html>\n'
     )
 
-def tile_guide(lang, c, idx, prefix=""):
-    cls = THEME_CLASS[c["theme"]]
-    icon = ICONS.get(c["slug"].replace(".html", ""), "")
-    return (
-        f'<li><a class="tile {cls}" href="{prefix}guide/{c["slug"]}" data-theme="{c["theme"]}" '
-        f'data-search="{E(c["search"] + " " + c["title"].lower())}">'
-        f'<span class="tile-top"><span class="ico">{icon}</span><span class="num">{idx:02d}</span></span>'
-        f'<span class="tag">{E(THEME_NAME[lang][c["theme"]])}</span>'
-        f'<h3>{E(c["title"])}</h3><p>{E(c["p"])}</p></a></li>'
-    )
-
-def tile_theme(lang, depth, theme, n, count):
-    slug = theme[0]
-    gw = T[lang]["guides_word"]
-    r = "../" * depth
-    return (
-        f'<li><a class="tile cat {theme[3]}" href="{r}topics/{slug}.html" data-theme="{slug}">'
-        f'<span class="tile-top"><span class="ico">{THEME_ICONS[slug]}</span><span class="num">{n:02d}</span></span>'
-        f'<h3>{E(THEME_NAME[lang][slug])}</h3><p>{E(THEME_BLURB[lang][slug])}</p>'
-        f'<span class="tag">{count} {gw}</span></a></li>'
-    )
-
-def network_section(lang):
-    t = T[lang]
+def build_network_section(domain, lang):
+    t = UI[lang]
     lis = []
     k = 0
-    for dom, en, ar in NETWORK:
-        if dom == SITE["domain"]:
+    for dom, en_l, ar_l in NETWORK:
+        if dom == domain:
             continue
-        label = ar if lang == "ar" else en
+        label = ar_l if lang == "ar" else en_l
         hub = " hub" if dom == "infinitle.com" else ""
         c = f"c{k % 4 + 1}"
         k += 1
         url = f"https://{dom}/" + ("ar/" if lang == "ar" and dom != "infinitle.com" else "")
-        lis.append(f'<li><a class="net-tile {c}{hub}" href="{url}"><b dir="ltr">{dom_html(dom)}</b><small>{E(label)}</small></a></li>')
+        nslug = NET_SITE_PHOTO.get(dom, "dxb-u03")
+        lis.append(f'<li><a class="net-tile has-img {c}{hub}" href="{url}"><span class="net-media"><img src="{TILE_BASE}{nslug}.webp" alt="{E(dom + " — " + label)}" width="600" height="400" loading="lazy" decoding="async"></span><span class="net-body"><b dir="ltr">{dom_html(dom)}</b><small>{E(label)}</small></span></a></li>')
     return (
         f'<section class="section soft" id="network">\n<div class="wrap">\n'
         f'<div class="sec-head"><div><p class="eyebrow">{t["net_eyebrow"]}</p><h2>{t["net_h"]}</h2></div><p>{t["net_p"]}</p></div>\n'
         f'<ul class="net-tiles">{"".join(lis)}</ul>\n</div>\n</section>\n'
     )
 
-SEARCH_JS = """<script>
+HOME_SEARCH_JS = """<script>
 (function(){
   var f=document.getElementById('site-search');if(!f)return;
   var q=f.querySelector('input'),items=[].slice.call(document.querySelectorAll('[data-search]'));
   function run(){var v=q.value.trim().toLowerCase();items.forEach(function(el){var li=el.parentNode;li.hidden=!!v&&(el.getAttribute('data-search')||'').indexOf(v)===-1;});}
-  f.addEventListener('submit',function(e){e.preventDefault();run();var g=document.getElementById('guides');if(g)g.scrollIntoView({behavior:'smooth'});});
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var dir=document.getElementById('directory');
+    if(dir && !items.length){dir.scrollIntoView({behavior:'smooth'});return;}
+    run();
+    var g=document.getElementById('featured')||document.getElementById('categories');
+    if(g)g.scrollIntoView({behavior:'smooth'});
+  });
   q.addEventListener('input',run);
 })();
 </script>
 """
 
-def parse_cards(lang):
-    s = read("index.html" if lang == "en" else "ar/index.html")
+def extract_body_scripts(orig_html):
+    """Preserve all local/inline scripts (directory.js, compare.js, web3forms submit, etc.),
+    excluding gtag, infinitle-agent-widget, and legacy infinitle.js mask badge."""
+    body_m = re.search(r"<body[^>]*>(.*?)</body>", orig_html, re.S | re.I)
+    if not body_m:
+        return ""
     out = []
-    for m in re.finditer(r'<article class="card" data-theme="([^"]+)" data-search="([^"]*)">(.*?)</article>', s, re.S):
-        theme, ds, inner = m.groups()
-        a = re.search(r'<a href="guide/([^"]+)">(.*?)</a>', inner)
-        para = re.search(r'<p>(.*?)</p>', inner, re.S).group(1)
-        src = re.search(r'card-meta">\s*<span>(.*?)</span>', inner, re.S)
-        out.append(dict(
-            theme=theme, slug=a.group(1), title=html.unescape(a.group(2)).strip(),
-            p=html.unescape(para.strip()), src=html.unescape(src.group(1)) if src else "",
-            search=html.unescape(ds).lower(),
-        ))
-    return out, s
+    for m in re.finditer(r"<script\b[^>]*>.*?</script>", body_m.group(1), re.S | re.I):
+        sc = m.group(0)
+        low = sc.lower()
+        if "googletagmanager" in low or "infinitle-agent-widget" in low or "application/ld+json" in low:
+            continue
+        if 'src="assets/js/infinitle.js"' in low or "src='../assets/js/infinitle.js'" in low or 'src="../assets/js/infinitle.js"' in low:
+            continue
+        out.append(sc)
+    return "\n".join(out) + ("\n" if out else "")
 
-def parse_guide(lang, slug):
-    p = ("guide/" if lang == "en" else "ar/guide/") + slug
-    s = read(p)
-    g = dict(slug=slug, orig=s)
-    tm = re.search(r"<title>(.*?)</title>", s, re.S)
-    g["title"] = html.unescape(tm.group(1)).strip() if tm else slug
-    g["h1"] = clean(re.search(r"<h1>(.*?)</h1>", s, re.S).group(1))
-    g["lead"] = clean(re.search(r'<p class="hero-lead">(.*?)</p>', s, re.S).group(1))
-    rules = []
-    for m in re.finditer(r'<div class="rule-item">(.*?)</div>', s, re.S):
-        h = clean(re.search(r"<h3>(.*?)</h3>", m.group(1), re.S).group(1))
-        pp = clean(re.search(r"<p>(.*?)</p>", m.group(1), re.S).group(1))
-        rules.append((h, pp))
-    g["rules"] = rules
-    tb = re.search(r'<table class="fines-table">(.*?)</table>', s, re.S)
-    g["table"] = clean(tb.group(1)) if tb else ""
-    tips = re.search(r'<ul class="tips-list">(.*?)</ul>', s, re.S)
-    g["tips"] = clean(tips.group(1)) if tips else ""
-    sb = re.search(r'<div class="sources-box">(.*?)</ul>', s, re.S)
-    g["sources"] = clean(re.search(r"<ul>(.*)", sb.group(1), re.S).group(1)) if sb else ""
-    rb = re.search(r'<div class="related-box">(.*?)</ul>', s, re.S)
-    g["related"] = clean(re.search(r"<ul>(.*)", rb.group(1), re.S).group(1)) if rb else ""
-    nb = re.search(r'<div class="notice-banner"[^>]*>(.*?)</div>', s, re.S)
-    g["notice"] = clean(nb.group(1)) if nb else ""
-    g["heads"] = [clean(h) for h in re.findall(r"<h2>(.*?)</h2>", s, re.S)]
-    return g
+def extract_directory_section(orig_html):
+    """If a Family B home page has a live interactive #directory section, preserve it cleanly."""
+    if 'id="directory"' not in orig_html and "directory.js" not in orig_html:
+        return ""
+    m = re.search(r'(<section[^>]+id="directory"[^>]*>.*?</section>)', orig_html, re.S | re.I)
+    if m:
+        return m.group(1) + "\n"
+    return ""
 
-def build_home(lang, cs, orig_s):
-    t = T[lang]
-    depth = 0 if lang == "en" else 1
-    counts = {th[0]: sum(1 for c in cs if c["theme"] == th[0]) for th in THEMES}
-    cats = "".join(tile_theme(lang, 0, th, i + 1, counts[th[0]]) for i, th in enumerate(THEMES))
-    guides = "".join(tile_guide(lang, c, i + 1) for i, c in enumerate(cs))
-    chips = "".join(f'<a class="chip {th[3]}" href="topics/{th[0]}.html"><i></i>{E(THEME_NAME[lang][th[0]])}</a>' for th in THEMES)
+def alt_for(rel_path, lang):
+    if lang == "en":
+        cand = "ar/" + rel_path
+        if os.path.exists(os.path.join(ROOT, cand)):
+            return "/ar/" + ("" if rel_path == "index.html" else rel_path)
+        return "/ar/"
+    else:
+        sub = rel_path[3:] if rel_path.startswith("ar/") else rel_path
+        if os.path.exists(os.path.join(ROOT, sub)):
+            return "/" + ("" if sub == "index.html" else sub)
+        return "/"
+
+def transform_home(domain, cfg, rel_path, lang, nav_items):
+    orig = open(os.path.join(ROOT, rel_path), encoding="utf-8", errors="replace").read()
+    t = UI[lang]
+    depth_root = 0 if lang == "en" else 1
+    tm = re.search(r"<title>(.*?)</title>", orig, re.S | re.I)
+    title = strip_tags(tm.group(1)) if tm else domain
+    h1, lead, cats, feats = extract_home_tiles(orig, lang)
+    if not h1:
+        h1 = domain
+    if not lead:
+        lead = cfg["ar"] if lang == "ar" else cfg["en"]
+
+    used_photos = set()
+    cat_tiles = []
+    for i, c in enumerate(cats):
+        cls = f"c{i % 4 + 1}"
+        slug = pick_photo(domain, c["title"] + " " + c["tag"], used_photos)
+        tag_html = f'<span class="tag">{E(c["count"])}</span>' if c["count"] else (f'<span class="tag">{E(c["tag"])}</span>' if c["tag"] else "")
+        blurb_html = f"<p>{E(c['blurb'])}</p>" if c["blurb"] else ""
+        alt_txt = f"{c['title']} — {domain}"
+        cat_tiles.append(
+            f'<li><a class="tile cat has-img {cls}" href="{E(c["href"])}" data-search="{E((c["title"] + " " + c["blurb"]).lower())}">'
+            f'<span class="tile-media"><img src="{TILE_BASE}{slug}.webp" alt="{E(alt_txt)}" width="600" height="400" loading="lazy" decoding="async"><span class="tile-badge">{i+1:02d}</span></span>'
+            f'<span class="tile-body">{tag_html}<h3>{E(c["title"])}</h3>{blurb_html}</span></a></li>'
+        )
+
+    feat_tiles = []
+    for i, c in enumerate(feats):
+        cls = f"c{i % 4 + 1}"
+        slug = pick_photo(domain, c["title"] + " " + c["tag"], used_photos)
+        tag_html = f'<span class="tag">{E(c["tag"])}</span>' if c["tag"] else ""
+        blurb_html = f"<p>{E(c['blurb'])}</p>" if c["blurb"] else ""
+        alt_txt = f"{c['title']} — {domain}"
+        feat_tiles.append(
+            f'<li><a class="tile has-img {cls}" href="{E(c["href"])}" data-search="{E((c["title"] + " " + c["blurb"] + " " + c["tag"]).lower())}">'
+            f'<span class="tile-media"><img src="{TILE_BASE}{slug}.webp" alt="{E(alt_txt)}" width="600" height="400" loading="lazy" decoding="async"><span class="tile-badge">{i+1:02d}</span></span>'
+            f'<span class="tile-body">{tag_html}<h3>{E(c["title"])}</h3>{blurb_html}</span></a></li>'
+        )
+
+    chips = "".join(f'<a class="chip c{i % 4 + 1}" href="{E(c["href"])}"><i></i>{E(c["title"][:34])}</a>' for i, c in enumerate(cats[:6]))
     pillars = "".join(f'<li><span class="ico c{i+1}">{PILLAR_ICONS[i]}</span><div><b>{E(a)}</b><span>{E(b)}</span></div></li>' for i, (a, b) in enumerate(t["pillars"]))
-    tm = re.search(r"<title>(.*?)</title>", orig_s, re.S)
-    title = html.unescape(tm.group(1)).strip() if tm else "DubaiGuidelines.com"
-    alt = "/ar/" if lang == "en" else "/"
-    h = head(lang, depth, title, extract_head_seo(orig_s))
-    h += header(lang, 0, alt, "index.html#topics")
+    about_href = "about.html" if os.path.exists(os.path.join(ROOT, ("ar/" if lang == "ar" else "") + "about.html")) else "#network"
+    desc = cfg["ar"] if lang == "ar" else cfg["en"]
+    dir_sec = extract_directory_section(orig)
+    body_scripts = extract_body_scripts(orig)
+
+    h = build_head(domain, cfg, lang, depth_root, title, extract_head_seo(orig))
+    h += build_header(domain, cfg, lang, 0, nav_items, alt_for(rel_path, lang))
     h += (
         f'<main id="main">\n<section class="hero">\n<div class="wrap">\n'
-        f'<p class="eyebrow">{t["eyebrow"]}</p>\n<h1>{t["h1"]}</h1>\n<p class="lead">{t["lead"]}</p>\n'
+        f'<p class="eyebrow">{t["eyebrow"]}</p>\n<h1>{E(h1)}</h1>\n<p class="lead">{E(lead)}</p>\n'
         f'<form class="search" id="site-search" role="search"><input type="search" placeholder="{E(t["search_ph"])}" aria-label="{E(t["search_ph"])}"><button type="submit">{t["search_btn"]}</button></form>\n'
-        f'<div class="chips">{chips}</div>\n'
-        f'<div class="hero-stats"><span><b>{len(cs)}</b> {t["guides_n"]}</span><span><b>{len(THEMES)}</b> {t["themes_n"]}</span><span>{t["checked"]}: <b>{t["checked_date"]}</b></span></div>\n'
+        f'{f"<div class='chips'>{chips}</div>" if chips else ""}\n'
         f'</div>\n</section>\n'
-        f'<section class="section" id="topics">\n<div class="wrap">\n'
-        f'<div class="sec-head"><div><p class="eyebrow">{t["cat_eyebrow"]}</p><h2>{t["cat_h"]}</h2></div><p>{t["cat_p"]}</p></div>\n'
-        f'<ul class="tiles">{cats}</ul>\n</div>\n</section>\n'
-        f'<section class="section soft" id="guides">\n<div class="wrap">\n'
-        f'<div class="sec-head"><div><p class="eyebrow">{t["feat_eyebrow"]}</p><h2>{t["feat_h"]}</h2></div><p>{t["feat_p"]}</p></div>\n'
-        f'<ul class="tiles guides">{guides}</ul>\n</div>\n</section>\n'
+    )
+    if cat_tiles:
+        h += (
+            f'<section class="section" id="categories">\n<div class="wrap">\n'
+            f'<div class="sec-head"><div><p class="eyebrow">{t["cat_eyebrow"]}</p><h2>{t["cat_h"]}</h2></div><p>{t["cat_p"]}</p></div>\n'
+            f'<ul class="tiles">{"".join(cat_tiles)}</ul>\n</div>\n</section>\n'
+        )
+    if feat_tiles:
+        h += (
+            f'<section class="section soft" id="featured">\n<div class="wrap">\n'
+            f'<div class="sec-head"><div><p class="eyebrow">{t["feat_eyebrow"]}</p><h2>{t["feat_h"]}</h2></div><p>{t["feat_p"]}</p></div>\n'
+            f'<ul class="tiles guides">{"".join(feat_tiles)}</ul>\n</div>\n</section>\n'
+        )
+    if dir_sec:
+        compat_map = [
+            ("hero-search", '<form id="hero-search"><input type="search"></form>'),
+            ("hero-q", '<input id="hero-q" type="search">'), ("q", '<input id="q" type="search">'),
+            ("hero-emirate", '<select id="hero-emirate"></select>'),
+            ("stat-schools", '<span id="stat-schools"></span>'),
+            ("stat-curr", '<span id="stat-curr"></span>'),
+            ("stat-fees", '<span id="stat-fees"></span>'),
+            ("emirate-cards", '<div id="emirate-cards"></div>'),
+            ("curr-chips", '<div id="curr-chips"></div>'),
+            ("cmp-n", '<div class="compare-bar"><span id="cmp-n"></span><a id="cmp-go"></a><button id="cmp-clear"></button></div>'),
+            ("stat-projects", '<span id="stat-projects"></span>'),
+            ("stat-dev", '<span id="stat-dev"></span>'),
+            ("stat-price", '<span id="stat-price"></span>'),
+            ("country-cards", '<div id="country-cards"></div>'),
+            ("em-cards", '<div id="em-cards"></div>'),
+            ("tray", '<div id="tray"><div class="slots"></div><a class="go"></a></div>'),
+        ]
+        compat_els = [frag for cid, frag in compat_map if f'id="{cid}"' not in dir_sec and f"id='{cid}'" not in dir_sec]
+        if 'filters-toggle' not in dir_sec:
+            compat_els.append('<button class="filters-toggle" type="button"></button>')
+        h += dir_sec + f'<div hidden aria-hidden="true" style="display:none">{"".join(compat_els)}</div>\n'
+    h += (
         f'<section class="section">\n<div class="wrap">\n<div class="about">\n'
-        f'<div><p class="eyebrow">{t["about_eyebrow"]}</p><h2>{t["about_h"]}</h2><p>{t["about_p"]}</p>'
-        f'<p style="margin-top:14px"><a class="more" href="about.html">{t["about_link"]}</a></p></div>\n'
+        f'<div><p class="eyebrow">{t["about_eyebrow"]}</p><h2>{t["about_h"]}</h2><p>{E(desc)}</p>'
+        f'<p style="margin-top:14px"><a class="more" href="{about_href}">{t["about_link"]}</a></p></div>\n'
         f'<ul class="pillars">{pillars}</ul>\n</div>\n</div>\n</section>\n'
-        f'{network_section(lang)}</main>\n'
+        f'{build_network_section(domain, lang)}</main>\n'
     )
-    h += footer(lang, 0, SEARCH_JS)
-    return h
+    dir_photo_js = build_directory_photo_js(domain, lang) if dir_sec else ""
+    h += build_footer(domain, cfg, lang, 0, HOME_SEARCH_JS + dir_photo_js + body_scripts)
+    open(os.path.join(ROOT, rel_path), "w", encoding="utf-8").write(h)
 
-def build_category(lang, theme, all_cards):
-    t = T[lang]
-    depth_root = 1 if lang == "en" else 2
-    cs = [c for c in all_cards if c["theme"] == theme[0]]
-    name = THEME_NAME[lang][theme[0]]
-    tiles = "".join(tile_guide(lang, c, i + 1, "../") for i, c in enumerate(cs))
-    others = "".join(f'<li><a href="{o[0]}.html">{E(THEME_NAME[lang][o[0]])}</a></li>' for o in THEMES if o[0] != theme[0])
-    en_u = f"https://dubaiguidelines.com/topics/{theme[0]}.html"
-    ar_u = f"https://dubaiguidelines.com/ar/topics/{theme[0]}.html"
-    seo = (
-        f'<link rel="canonical" href="{en_u if lang == "en" else ar_u}">\n'
-        f'<link rel="alternate" hreflang="en" href="{en_u}">\n'
-        f'<link rel="alternate" hreflang="ar" href="{ar_u}">\n'
-        f'<link rel="alternate" hreflang="x-default" href="{en_u}">'
-    )
-    alt = f"/ar/topics/{theme[0]}.html" if lang == "en" else f"/topics/{theme[0]}.html"
-    h = head(lang, depth_root, f"{name} — DubaiGuidelines.com", seo, desc_fallback=f"{name}: {t['cat_lead']}")
-    h += header(lang, 1, alt)
-    h += (
-        f'<main id="main">\n<section class="page-hero {theme[3]}">\n<div class="wrap">\n'
-        f'<p class="crumbs"><a href="../index.html">{t["home"]}</a><span>/</span><a href="../index.html#topics">{t["cat_eyebrow"]}</a><span>/</span><span>{E(name)}</span></p>\n'
-        f'<h1>{E(name)}</h1>\n<p class="lead">{E(THEME_BLURB[lang][theme[0]])}. {t["cat_lead"]}</p>\n'
-        f'<div class="meta"><span>{len(cs)} {t["guides_word"]}</span><span>{t["indep_pill"]}</span><span>{t["checked_pill"]}</span></div>\n'
-        f'</div>\n</section>\n<div class="wrap layout">\n<div class="prose">\n<ul class="tiles guides">{tiles}</ul>\n</div>\n'
-        f'<aside class="side"><div class="box"><h3>{t["all_themes"]}</h3><ul>{others}</ul></div>'
-        f'<div class="box soft"><h3>{t["about_eyebrow"]}</h3><p style="font-size:14.5px;color:var(--muted)">{t["about_p"]}</p></div></aside>\n'
-        f'</div>\n</main>\n'
-    )
-    h += footer(lang, 1)
-    return h
+def transform_inner(domain, cfg, rel_path, lang, nav_items):
+    orig = open(os.path.join(ROOT, rel_path), encoding="utf-8", errors="replace").read()
+    parts = rel_path.split("/")
+    depth_root = len(parts) - 1
+    depth_lang = (depth_root - 1) if lang == "ar" else depth_root
+    tm = re.search(r"<title>(.*?)</title>", orig, re.S | re.I)
+    title = strip_tags(tm.group(1)) if tm else domain
 
-def build_detail(lang, c, all_cards):
-    t = T[lang]
-    depth_root = 1 if lang == "en" else 2
-    g = parse_guide(lang, c["slug"])
-    theme = c["theme"]
-    cls = THEME_CLASS[theme]
-    tname = THEME_NAME[lang][theme]
-    heads = g["heads"]
-    rules = "".join(f'<li class="rule {cls}"><h3>{h}</h3><p>{p}</p></li>' for h, p in g["rules"])
-    body = f'<h2>{heads[0] if heads else t["key_rules"]}</h2><ul class="rules">{rules}</ul>'
-    hi = 1
-    if g["table"]:
-        body += f'<h2>{heads[hi] if len(heads) > hi else t["figures"]}</h2><div class="table-wrap"><table>{g["table"]}</table></div>'
-        hi += 1
-    if g["tips"]:
-        body += f'<h2>{heads[hi] if len(heads) > hi else t["tips"]}</h2><ul class="tips">{g["tips"]}</ul>'
-    if g["sources"]:
-        body += f'<div class="box"><h3>{t["sources"]}</h3><ul>{g["sources"]}</ul></div>'
-    if g["related"]:
-        body += f'<div class="box soft"><h3>{t["related"]}</h3><ul>{g["related"]}</ul></div>'
-    if g["notice"]:
-        body += f'<p class="notice">{g["notice"]}</p>'
-    same = [x for x in all_cards if x["theme"] == theme and x["slug"] != c["slug"]]
-    side_same = "".join(f'<li><a href="{x["slug"]}">{E(x["title"])}</a></li>' for x in same)
-    alt = f"/ar/guide/{c['slug']}" if lang == "en" else f"/guide/{c['slug']}"
-    h = head(lang, depth_root, g["title"], extract_head_seo(g["orig"]))
-    h += header(lang, 1, alt)
-    h += (
-        f'<main id="main">\n<section class="page-hero">\n<div class="wrap">\n'
-        f'<p class="crumbs"><a href="../index.html">{t["home"]}</a><span>/</span><a href="../topics/{theme}.html">{E(tname)}</a><span>/</span><span>{g["h1"]}</span></p>\n'
-        f'<p class="eyebrow" style="margin-top:14px">{E(tname)}</p>\n<h1>{g["h1"]}</h1>\n<p class="lead">{g["lead"]}</p>\n'
-        f'<div class="meta"><span>{t["checked_pill"]}</span><span>{E(c["src"])}</span><span>{t["indep_pill"]}</span></div>\n'
-        f'</div>\n</section>\n<div class="wrap layout">\n<article class="prose">\n{body}\n</article>\n'
-        f'<aside class="side"><div class="box"><h3>{t["more_theme"]}</h3><ul>{side_same}</ul></div>'
-        f'<div class="box soft"><h3>{t["all_themes"]}</h3><ul><li><a href="../topics/{theme}.html">{E(tname)}</a></li>'
-        f'<li><a href="../index.html#topics">{t["listing_all"]}</a></li></ul></div></aside>\n</div>\n'
-        f'<section class="section soft"><div class="wrap"><div class="sec-head"><div><p class="eyebrow">{E(tname)}</p><h2>{t["more_theme"]}</h2></div></div>'
-        f'<ul class="tiles guides">{"".join(tile_guide(lang, x, i + 1, "../") for i, x in enumerate(same))}</ul></div></section>\n</main>\n'
-    )
-    h += footer(lang, 1)
-    return h
-
-def build_simple(lang, name):
-    t = T[lang]
-    depth_root = 0 if lang == "en" else 1
-    p = name if lang == "en" else "ar/" + name
-    s = read(p)
-    tm = re.search(r"<title>(.*?)</title>", s, re.S)
-    title = html.unescape(tm.group(1)).strip() if tm else name
-    h1m = re.search(r"<h1>(.*?)</h1>", s, re.S)
-    h1 = clean(h1m.group(1)) if h1m else name
-    lm = re.search(r'<p class="hero-lead">(.*?)</p>', s, re.S)
-    lead = clean(lm.group(1)) if lm else ""
-    m = re.search(r'<div class="container prose">(.*?)</div>\s*</section>', s, re.S)
-    if m:
-        body = m.group(1)
+    # Extract <main>...</main> (or body minus header/footer/scripts)
+    mm = re.search(r"<main[^>]*>(.*?)</main>", orig, re.S | re.I)
+    if mm:
+        main_inner = mm.group(1)
     else:
-        main = s[s.find("<main"):s.find("</main>")]
-        secs = re.findall(r'<section class="section[^"]*">(.*?)</section>', main, re.S)
-        body = " ".join(secs)
-        body = re.sub(r'<div class="container[^"]*">', "", body)
-        body = re.sub(r"</div>", "", body)
-    # Preserve inline Web3Forms script on contact pages
-    extra_js = ""
-    if "contact" in name:
-        for sc in re.findall(r"<script(?![^>]*src=)(?![^>]*application/ld\+json)[^>]*>.*?</script>", s[s.find("</main>"):], re.S):
-            if "web3forms" in sc or "contact-form" in sc:
-                extra_js += sc + "\n"
-    alt = f"/ar/{name}" if lang == "en" else f"/{name}"
-    if name == "404.html":
-        alt = "/ar/" if lang == "en" else "/"
-    h = head(lang, depth_root, title, extract_head_seo(s))
-    h += header(lang, 0, alt, name)
-    h += (
-        f'<main id="main">\n<section class="page-hero"><div class="wrap">\n'
-        f'<p class="crumbs"><a href="index.html">{t["home"]}</a><span>/</span><span>{h1}</span></p>\n'
-        f'<h1>{h1}</h1>\n{f"<p class=\"lead\">{lead}</p>" if lead else ""}\n</div></section>\n'
-        f'<div class="wrap layout"><article class="prose">{body}</article>\n'
-        f'<aside class="side"><div class="box soft"><h3>{t["about_eyebrow"]}</h3><p style="font-size:14.5px;color:var(--muted)">{t["about_p"]}</p></div></aside>\n'
-        f'</div>\n</main>\n'
+        bm = re.search(r"<body[^>]*>(.*?)</body>", orig, re.S | re.I)
+        main_inner = bm.group(1) if bm else orig
+        main_inner = re.sub(r"<header[^>]*>.*?</header>", "", main_inner, flags=re.S | re.I)
+        main_inner = re.sub(r"<footer[^>]*>.*?</footer>", "", main_inner, flags=re.S | re.I)
+        main_inner = re.sub(r"<script\b[^>]*>.*?</script>", "", main_inner, flags=re.S | re.I)
+
+    # Strip any duplicate network bar inside main
+    main_inner = re.sub(r'<nav[^>]+class="[^"]*inf-net[^"]*"[^>]*>.*?</nav>', "", main_inner, flags=re.S | re.I)
+    # Strip scripts that were inside <main> so we don't duplicate them (extract_body_scripts preserves all body scripts)
+    main_inner = re.sub(r"<script\b[^>]*>.*?</script>", "", main_inner, flags=re.S | re.I)
+    body_scripts = extract_body_scripts(orig)
+
+    # Inject real photos into static card/tile elements on inner pages that do not already have an <img>
+    inner_used = set()
+    CARD_RE = re.compile(
+        r'(<(?:a|div|article|li)\b[^>]*\bclass="[^"]*\b(?:tile|card-item|gcard|pcard|guide-card|district-card|cat-card|zone-card|venue-card|school-card|clinic-card|project-card)\b[^"]*"[^>]*>)(.*?)(</(?:a|div|article|li)>)',
+        re.S | re.I,
     )
-    h += footer(lang, 0, extra_js)
-    return h
+    def _add_inner_photo(m):
+        open_tag, body, close_tag = m.group(1), m.group(2), m.group(3)
+        if "<img" in body.lower() or "tile-media" in body or "card-media" in body:
+            return m.group(0)
+        txt = strip_tags(body)[:120]
+        sl = pick_photo(domain, txt, inner_used)
+        alt = (txt[:70] + " — " + domain) if txt else domain
+        media = f'<span class="card-media"><img src="{TILE_BASE}{sl}.webp" alt="{E(alt)}" width="600" height="400" loading="lazy" decoding="async"></span>'
+        return open_tag + media + body + close_tag
+    main_inner = CARD_RE.sub(_add_inner_photo, main_inner)
+
+    h = build_head(domain, cfg, lang, depth_root, title, extract_head_seo(orig))
+    h += build_header(domain, cfg, lang, depth_lang, nav_items, alt_for(rel_path, lang))
+    orig_main_id = re.search(r'<main\b[^>]*\bid="([^"]+)"', orig, re.I)
+    main_id = orig_main_id.group(1) if orig_main_id else "main"
+    h += f'<main id="{main_id}">\n{main_inner.strip()}\n</main>\n'
+    h += build_footer(domain, cfg, lang, depth_lang, build_directory_photo_js(domain, lang) + body_scripts)
+    open(os.path.join(ROOT, rel_path), "w", encoding="utf-8").write(h)
 
 def main():
-    for lang in ("en", "ar"):
-        pre = "" if lang == "en" else "ar/"
-        cs, orig_home = parse_cards(lang)
-        # First read & transform all inner pages BEFORE overwriting index.html
-        cat_pages = {th[0]: build_category(lang, th, cs) for th in THEMES}
-        guide_pages = {c["slug"]: build_detail(lang, c, cs) for c in cs}
-        simple_pages = {}
-        for n in ("about.html", "disclaimer.html", "privacy.html", "contact.html", "sitemap.html", "404.html"):
-            if os.path.exists(os.path.join(ROOT, pre + n)):
-                simple_pages[n] = build_simple(lang, n)
-        # Now write all
-        write(pre + "index.html", build_home(lang, cs, orig_home))
-        for slug, html_out in cat_pages.items():
-            write(pre + f"topics/{slug}.html", html_out)
-        for slug, html_out in guide_pages.items():
-            write(pre + "guide/" + slug, html_out)
-        for n, html_out in simple_pages.items():
-            write(pre + n, html_out)
-    print("dubaiguidelines.com redesign applied cleanly.")
+    domain = detect_domain()
+    cfg = SITES[domain]
+    en_home = open(os.path.join(ROOT, "index.html"), encoding="utf-8", errors="replace").read()
+    nav_en = extract_nav(en_home, "en")
+    ar_home_p = os.path.join(ROOT, "ar", "index.html")
+    nav_ar = extract_nav(open(ar_home_p, encoding="utf-8", errors="replace").read(), "ar") if os.path.exists(ar_home_p) else []
+
+    html_files = []
+    for root, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in (".git", ".github", "notrack", "node_modules")]
+        for f in files:
+            if f.endswith(".html"):
+                rel = os.path.relpath(os.path.join(root, f), ROOT).replace("\\", "/")
+                html_files.append(rel)
+
+    count = 0
+    for rel in sorted(html_files):
+        lang = "ar" if (rel == "ar/index.html" or rel.startswith("ar/")) else "en"
+        nav = nav_ar if lang == "ar" else nav_en
+        if rel in ("index.html", "ar/index.html"):
+            transform_home(domain, cfg, rel, lang, nav)
+        else:
+            transform_inner(domain, cfg, rel, lang, nav)
+        count += 1
+    print(f"{domain}: redesigned {count} HTML pages cleanly.")
 
 if __name__ == "__main__":
     main()
