@@ -146,3 +146,8 @@ html[dir="rtl"] .inf-network-lbl{letter-spacing:0;text-transform:none}
   .site-footer .inf-net a,
   .site-footer .inf-net .inf-net-current{margin:0 12px 8px 0;white-space:normal}
 }
+
+/* Batch D 2026-12-28: visible entity/source links + checked note (design preserved) */
+.item-src a,.item-link,td a,.sources-box a,.cat-meta a{text-decoration:underline;text-underline-offset:3px}
+.checked-note{font-size:13.5px;color:var(--muted,#5B6470);margin:10px 0 0}
+.checked-note a{text-decoration:underline;text-underline-offset:3px}
